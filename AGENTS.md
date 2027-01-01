@@ -1,19 +1,23 @@
 # Agent instructions
 
-Standalone Neovim configuration built with
-[nvf](https://github.com/NotAShelf/nvf) and
-[Den](https://github.com/denful/den) (following Den's `nvf-standalone`
-pattern). Consumed as a flake input by
-[zoldt/zen](https://github.com/zoldt/zen); see [README.md](README.md) for
-exports, layout, and commands.
+Public greenfield [Den](https://github.com/denful/den) flake owning Trent's
+portable [nvf](https://github.com/NotAShelf/nvf) Neovim configuration (following
+Den's `nvf-standalone` pattern) and reusable project dev shells that bundle that
+Neovim into every shell. Consumed as a flake input by
+[zoldt/zen](https://github.com/zoldt/zen), spoke repos, and external/work
+projects; see [README.md](README.md) for exports, layout, and commands.
 
 ## Scope and boundaries
 
-This repo owns Trent's portable Neovim configuration, bundled LSPs, formatters,
-and treesitter grammars. Put AI agent harnesses and rules in `zoldt/agents.nix`,
-other custom packages in `zoldt/packages.nix`, host configs in `zoldt/zen`, and
-secrets in `zoldt/secrets.nix`. Never manage Neovim config via `git-sync` or
-mutable dotfiles, and never add `zoldt/zen` as a flake input.
+This repo owns Trent's portable Neovim configuration (with LSPs, formatters,
+linters, and treesitter grammars bundled in its Nix wrapper closure) and
+reusable dev shells (`devShells.<system>.nix`, aliased to `default`, plus
+future language dev shells). It MUST keep **zero `zoldt/*` flake inputs** so it
+stays public, acyclic, and consumable anywhere without private credentials. Put
+AI harnesses and rules in `zoldt/agents.nix`, non-AI packages in
+`zoldt/packages.nix`, host configs in `zoldt/zen`, and secrets in
+`zoldt/secrets.nix`. Never manage Neovim config via `git-sync` or mutable
+dotfiles, and never add `zoldt/zen` as a flake input.
 
 ## Core principles
 
@@ -32,7 +36,9 @@ mutable dotfiles, and never add `zoldt/zen` as a flake input.
 - **Code is the docs.** Put *why* in comments beside the code; keep
   `README.md` as an export/layout/command map and `AGENTS.md` for rules.
 - **Names and formatting.** Use kebab-case for files, modules, aspects, and
-  options. Format with `nix fmt` (`alejandra`).
+  options. Format with `nix fmt` (`pkgs.nixfmt-tree`, official RFC 166
+  `nixfmt` with `[ whitespace ]` and `{ whitespace }`). `flake-file.formatter`
+  uses its built-in default `pkgs: pkgs.nixfmt` — do not override it.
 - **Scope and verification.** Treat docs-only requests as docs-only, keep
   rules with the component that owns them, and verify the requested outcome on
   the affected target before calling it fixed (reporting separately what was
@@ -55,58 +61,83 @@ Check live docs via `.mcp.json` or upstream before guessing `nvf` or Den APIs:
 ## Exported contract and Denful requirements
 
 - **Published exports** (enumerated in [README.md](README.md)):
-  - `packages.<system>.default` (runnable via `nix run github:zoldt/nvim.nix`).
-  - Den namespace `inputs.den.namespace "nvim" true` (`flake.denful.nvim.default`)
-    for consumption by `zoldt/zen`.
+  - `packages.<system>.default` (runnable via `nix run github:zoldt/dev.nix`).
+  - `devShells.<system>.nix` (aliased to `devShells.<system>.default`).
+  - Den namespace `inputs.den.namespace "dev" true`
+    (`flake.denful.dev.{nvim,schema.conf}`).
+  - `formatter.<system>` (`pkgs.nixfmt-tree`).
+- **Neovim LSPs, formatters & linters via Nix (NO Mason)**:
+  - The `nvf` configuration owns installing all LSPs, formatters, linters, and
+    treesitter grammars declaratively via Nix inside the Neovim wrapper closure
+    (`vim.languages.*`, `vim.lsp.presets.*`,
+    `vim.formatter.conform-nvim.presets.*`, and `vim.extraPackages` — `nvf`'s
+    equivalent of `programs.neovim.extraPackages`).
+  - Never use Mason or imperative downloads; never assume LSPs or formatters
+    exist globally on host `PATH`.
+  - For Nix, use `vim.languages.nix.lsp.servers = [ "nixd" ]` and
+    `vim.languages.nix.format.type = [ "nixfmt" ]`.
+  - Prefer native `nvf` options (`vim.*`) over raw Lua blobs or manual plugin
+    wiring.
+- **Dev shell convention**:
+  - `modules/dev-shells/nix.nix` exposes `devShells.<system>.nix` (aliased to
+    `devShells.<system>.default`) and bundles `self'.packages.default` (Neovim)
+    alongside `pkgs.nixd`, `pkgs.nixfmt`, and `pkgs.nixfmt-tree`.
+  - Every future dev shell added here (e.g. `devShells.<system>.<lang>`) MUST
+    include `self'.packages.default` so Trent's Neovim is always available
+    inside the shell.
 - **Denful module requirements**:
   - Follow Den's `nvf-standalone` pattern: resolve the custom `nvf`/`vim`
     class via `den.lib.aspects.resolve` into `nvf.lib.neovimConfiguration` so
-    standalone `packages.<system>.default` and `denful.nvim.default` share one
-    definition.
-  - Do not reuse Home Manager's `programs.neovim`. No `.enable` flags —
-    including `nvim.default` installs it.
+    `packages.<system>.default`, `devShells.<system>.nix`, and
+    `denful.dev.nvim` share one single Neovim definition.
+  - Register custom classes (`nvf`, `vim`) with explicit `description` strings
+    (required by Den's `classSchemaType`).
+  - Deliver `denful.dev.nvim` via both top-level `homeManager` (for user or
+    standalone home inclusion) and `provides.to-users.homeManager` (for host
+    inclusion targeting hosted users). Never reuse Home Manager's
+    `programs.neovim`, and never add `.enable` flags — including `dev.nvim`
+    installs it.
+  - Use direct nesting for new sub-aspects (e.g. `dev.languages.nix`),
+    reserving `provides` for cross-entity routing (`provides.to-users.homeManager`).
   - Never export `__functor`-based factories or non-context named-arg factory
-    functions directly as top-level keys in `flake.denful.nvim` (Den's
+    functions directly as top-level keys in `flake.denful.dev` (Den's
     `namespace.nix` strips `__functor` on import, and `coercedProviderType`
     treats named-arg functions as Den pipeline context bindings).
 - **Empty-attrset stubbing**: During initial scaffolding, stub
-  `denful.nvim.default` as `{ }` so `zen` can wire it immediately without
-  defensive shims.
+  `denful.dev.nvim` and `denful.dev.schema.conf` as `{ }` so `zen` can wire
+  them immediately without defensive shims.
 - **Auto-discovery (`import-tree`) & layout**: Every `.nix` file under
   `modules/` is imported automatically; prefix helper files or directories
   imported explicitly with `_` so `import-tree` skips them. Keep flake/Den
   wiring flat in `modules/` and put implementation details (including
-  `dev-shells/` with `nixd` + `alejandra`, never installed system-wide) in
-  domain directories.
+  `dev-shells/`, never installed system-wide) in domain directories.
 - **Flake output placement**: Use `flake.*` (no `perSystem`) for pure
   system-independent outputs; use `perSystem` for repo utilities
-  (`devShells.*`, `formatter = pkgs.alejandra`, standalone runnable
+  (`devShells.*`, `formatter = pkgs.nixfmt-tree`, standalone runnable
   `packages.<name>`). Expose runnable scripts/CLIs directly as
   `packages.<name>` rather than adding redundant `apps.<name>` wrappers.
 - **Den & NixOS gotchas**:
   - Keep `imports = [ ... ];` at the top level of a NixOS / Home Manager / nvf
     module, never inside `lib.mkMerge`.
-  - Use `<ns>.schema.*` / `den.schema.conf` for single-valued scalar options;
+  - Use `dev.schema.conf` / `den.schema.conf` for single-valued scalar options;
     reserve `den.attributes` for multi-producer pools (readers always receive
     a list).
-  - Deliver Home Manager config at top-level `homeManager` for aspects included
-    on a user or standalone home, and via `provides.to-users.homeManager` for
-    aspects included on a host targeting its hosted users.
   - Never write defensive `lib.optional` existence-check shims for sibling
     exports; rely on `{ }` stubs and real contracts.
-- **Prefer native `nvf` options** (`vim.*`) over raw Lua blobs or manual
-  plugin wiring. Keep LSPs, formatters, and grammars self-contained inside the
-  package so `nix run` works on any machine.
-- **Declarative `flake.nix`**: Edit `flake-file.inputs` and run
-  `nix run .#write-flake`; never hand-edit `flake.nix`.
+- **Standard `nixpkgs` URL & declarative `flake.nix`**: Set
+  `flake-file.inputs.nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";`.
+  Edit `flake-file.inputs` and run `nix run .#write-flake`; never hand-edit
+  `flake.nix`. Leave `flake-file.formatter` at its built-in default
+  (`pkgs: pkgs.nixfmt`).
 
 ```text
 modules/
-  dendritic.nix        # flake-file + den + nvim namespace bootstrap, alejandra formatter
+  dendritic.nix        # flake-file + den + dev namespace bootstrap, nixfmt-tree formatter
+  defaults.nix         # shared defaults, dev.schema.conf, and { } stubs
   nvf-integration.nix  # custom nvf/vim class bridge into nvf.lib.neovimConfiguration
-  dev-shells/          # repo devShells (nix.nix: nixd, alejandra)
+  dev-shells/          # reusable devShells (nix.nix: nvim, nixd, nixfmt, nixfmt-tree)
   core/                # options, keymaps, editor behavior
-  languages/           # LSP, formatter, and treesitter language aspects
+  languages/           # LSP, formatter, linter, and treesitter language aspects
   ui/                  # statusline, theme, explorer, UI plugins
   plugins/             # additional nvf plugin aspects
 ```
