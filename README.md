@@ -4,13 +4,33 @@ Standalone [nvf](https://github.com/NotAShelf/nvf) Neovim configuration built
 with [Den](https://github.com/denful/den) (following Den's `nvf-standalone`
 pattern) so `nix run github:zoldt/nvim.nix` works anywhere. Also consumed as a
 flake input by [zoldt/zen](https://github.com/zoldt/zen). See
-[AGENTS.md](AGENTS.md) for repository rules, exported contract, and
+[AGENTS.md](AGENTS.md) for repository rules, Denful module requirements, and
 verification workflow.
 
 > This repository is currently a docs-first scaffold. The next step is
 > initializing the flake from Den's `nvf-standalone` pattern (`flake-parts`,
-> `flake-file`, `import-tree`, `nvf`) and publishing `packages.<system>.default`
-> and the `nvim` Den namespace.
+> `flake-file`, `import-tree`, `nvf`) and stubbing exports below so `zen` can
+> wire them in immediately.
+
+## Exports
+
+| Export | Kind | Initial stub | Purpose |
+| --- | --- | --- | --- |
+| `packages.<system>.default` | Standalone package | *(placeholder)* | Portable `nvf` Neovim runnable via `nix run github:zoldt/nvim.nix` |
+| `denful.nvim.default` | Den aspect | `{ }` | Installs the self-contained `nvf` Neovim package for a user/home in `zen` |
+
+Consuming from `zoldt/zen`:
+
+```nix
+imports = [ (inputs.den.namespace "nvim" [ inputs.nvim ]) ];
+den.aspects.trent.includes = [ nvim.default ];
+```
+
+Running standalone anywhere:
+
+```sh
+nix run github:zoldt/nvim.nix
+```
 
 ## Planned layout and commands
 
@@ -21,7 +41,7 @@ verification workflow.
 | `modules/nvf-integration.nix` | Custom `nvf`/`vim` class resolved via `den.lib.aspects.resolve` into `nvf.lib.neovimConfiguration` |
 | `modules/{dev-shells,core,languages,ui,plugins}/` | Domain modules (auto-imported by `import-tree`) |
 | `.mcp.json` | Project MCP servers (`context7`, `deepwiki`) |
-| `AGENTS.md` | Rules, exported contract, and verification workflow |
+| `AGENTS.md` | Rules, Denful contract, and verification workflow |
 | `CLAUDE.md` | Bridge to `AGENTS.md` (`@AGENTS.md`) |
 
 Planned flake commands (available once initialized):

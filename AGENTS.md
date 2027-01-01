@@ -5,7 +5,7 @@ Standalone Neovim configuration built with
 [Den](https://github.com/denful/den) (following Den's `nvf-standalone`
 pattern). Consumed as a flake input by
 [zoldt/zen](https://github.com/zoldt/zen); see [README.md](README.md) for
-layout and commands.
+exports, layout, and commands.
 
 ## Scope and boundaries
 
@@ -23,7 +23,7 @@ mutable dotfiles, and never add `zoldt/zen` as a flake input.
   exports, and docs before writing custom wrappers or glue; prefer upstream
   options and helpers and say what you checked if nothing fits.
 - **Code is the docs.** Put *why* in comments beside the code; keep
-  `README.md` as a layout/command map and `AGENTS.md` for rules.
+  `README.md` as an export/layout/command map and `AGENTS.md` for rules.
 - **Names and formatting.** Use kebab-case for files, modules, aspects, and
   options. Format with `nix fmt` (`alejandra`).
 
@@ -41,14 +41,26 @@ Check live docs via `.mcp.json` or upstream before guessing `nvf` or Den APIs:
   - `denful/den`
 - **Official docs**: https://nvf.notashelf.dev and https://den.denful.dev
 
-## Exported contract and conventions
+## Exported contract and Denful requirements
 
-- **Exports**:
+- **Published exports** (enumerated in [README.md](README.md)):
   - `packages.<system>.default` (runnable via `nix run github:zoldt/nvim.nix`).
-  - Den namespace `inputs.den.namespace "nvim" true` (`flake.denful.nvim.*`)
+  - Den namespace `inputs.den.namespace "nvim" true` (`flake.denful.nvim.default`)
     for consumption by `zoldt/zen`.
-- **Follow Den's `nvf-standalone` pattern**: resolve the custom `nvf`/`vim`
-  class via `den.lib.aspects.resolve` into `nvf.lib.neovimConfiguration`.
+- **Denful module requirements**:
+  - Follow Den's `nvf-standalone` pattern: resolve the custom `nvf`/`vim`
+    class via `den.lib.aspects.resolve` into `nvf.lib.neovimConfiguration` so
+    standalone `packages.<system>.default` and `denful.nvim.default` share one
+    definition.
+  - Do not reuse Home Manager's `programs.neovim`. No `.enable` flags —
+    including `nvim.default` installs it.
+  - Never export `__functor`-based factories or non-context named-arg factory
+    functions directly as top-level keys in `flake.denful.nvim` (Den's
+    `namespace.nix` strips `__functor` on import, and `coercedProviderType`
+    treats named-arg functions as Den pipeline context bindings).
+- **Empty-attrset stubbing**: During initial scaffolding, stub
+  `denful.nvim.default` as `{ }` so `zen` can wire it immediately without
+  defensive shims.
 - **Prefer native `nvf` options** (`vim.*`) over raw Lua blobs or manual
   plugin wiring. Keep LSPs, formatters, and grammars self-contained inside the
   package so `nix run` works on any machine.
