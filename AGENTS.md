@@ -63,7 +63,9 @@ Check live docs via `.mcp.json` or upstream before guessing `nvf` or Den APIs:
 - **Published exports** (enumerated in [README.md](README.md)):
   - `packages.<system>.default` (runnable via `nix run github:zoldt/dev.nix`).
   - `devShells.<system>.nix` (aliased to `devShells.<system>.default`).
-  - Den namespace `inputs.den.namespace "dev" true`
+  - Standard modules (single source of truth): `homeModules.default` and
+    `nixosModules.default` exposing `dev.nvim.enable` and `dev.nvim.package`.
+  - Thin Den namespace wrappers via `inputs.den.namespace "dev" true`
     (`flake.denful.dev.{nvim,schema.conf}`).
   - `formatter.<system>` (`pkgs.nixfmt-tree`).
 - **Neovim LSPs, formatters & linters via Nix (NO Mason)**:
@@ -85,18 +87,21 @@ Check live docs via `.mcp.json` or upstream before guessing `nvf` or Den APIs:
   - Every future dev shell added here (e.g. `devShells.<system>.<lang>`) MUST
     include `self'.packages.default` so Trent's Neovim is always available
     inside the shell.
-- **Denful module requirements**:
+- **Dual export & Denful module requirements**:
   - Follow Den's `nvf-standalone` pattern: resolve the custom `nvf`/`vim`
     class via `den.lib.aspects.resolve` into `nvf.lib.neovimConfiguration` so
-    `packages.<system>.default`, `devShells.<system>.nix`, and
-    `denful.dev.nvim` share one single Neovim definition.
+    `packages.<system>.default`, `devShells.<system>.nix`,
+    `homeModules.default`, `nixosModules.default`, and `denful.dev.nvim` share
+    one single Neovim definition.
+  - `homeModules.default` and `nixosModules.default` are the **single source of
+    truth** exposing `dev.nvim.enable` and `dev.nvim.package` (never delegate
+    to Home Manager's or NixOS's `programs.neovim`).
   - Register custom classes (`nvf`, `vim`) with explicit `description` strings
     (required by Den's `classSchemaType`).
-  - Deliver `denful.dev.nvim` via both top-level `homeManager` (for user or
+  - Thin `denful.dev.nvim` wraps `homeModules.default` and sets
+    `dev.nvim.enable = true` on both top-level `homeManager` (for user or
     standalone home inclusion) and `provides.to-users.homeManager` (for host
-    inclusion targeting hosted users). Never reuse Home Manager's
-    `programs.neovim`, and never add `.enable` flags — including `dev.nvim`
-    installs it.
+    inclusion targeting hosted users). Inclusion activates the Den aspect.
   - Use direct nesting for new sub-aspects (e.g. `dev.languages.nix`),
     reserving `provides` for cross-entity routing (`provides.to-users.homeManager`).
   - Never export `__functor`-based factories or non-context named-arg factory
@@ -104,8 +109,9 @@ Check live docs via `.mcp.json` or upstream before guessing `nvf` or Den APIs:
     `namespace.nix` strips `__functor` on import, and `coercedProviderType`
     treats named-arg functions as Den pipeline context bindings).
 - **Empty-attrset stubbing**: During initial scaffolding, stub
-  `denful.dev.nvim` and `denful.dev.schema.conf` as `{ }` so `zen` can wire
-  them immediately without defensive shims.
+  `homeModules.default`, `nixosModules.default`, `denful.dev.nvim`, and
+  `denful.dev.schema.conf` as `{ }` so `zen` can wire them immediately without
+  defensive shims.
 - **Auto-discovery (`import-tree`) & layout**: Every `.nix` file under
   `modules/` is imported automatically; prefix helper files or directories
   imported explicitly with `_` so `import-tree` skips them. Keep flake/Den
