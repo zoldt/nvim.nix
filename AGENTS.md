@@ -128,7 +128,11 @@ Check live docs via `.mcp.json` or upstream before guessing `nvf` or Den APIs:
   `modules/` is imported automatically; prefix helper files or directories
   imported explicitly with `_` so `import-tree` skips them. Keep flake/Den
   wiring flat in `modules/` and put implementation details (including
-  `dev-shells/`, never installed system-wide) in domain directories.
+  `dev-shells/`, never installed system-wide) in domain directories. Any module
+  that only exists to provide a function for other modules must live in a
+  `lib/` (auto-imported, exposing `flake.lib.*` / `den.lib.*`) or `_lib/`
+  (skipped by `import-tree`, imported explicitly) directory, named
+  `<function-name>.nix` in kebab-case matching the function it provides.
 - **Flake output placement**: Use `flake.*` (no `perSystem`) for pure
   system-independent outputs; use `perSystem` for repo utilities
   (`devShells.*`, `formatter = pkgs.nixfmt-tree`, standalone runnable
@@ -157,6 +161,7 @@ modules/
   dendritic.nix        # flake-file + den + dev namespace bootstrap, nixfmt-tree formatter
   defaults.nix         # shared defaults, dev.schema.conf, and { } stubs
   nvf-integration.nix  # custom nvf/vim class bridge into nvf.lib.neovimConfiguration
+  lib/ / _lib/         # function-only helpers named <function-name>.nix (kebab-case)
   dev-shells/          # reusable devShells (nix.nix: nvim, nixd, nixfmt, nixfmt-tree)
   core/                # options, keymaps, editor behavior
   languages/           # LSP, formatter, linter, and treesitter language aspects
