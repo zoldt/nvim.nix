@@ -9,10 +9,10 @@ repository, and external or work projects without private-repo credentials or
 circular dependencies. See [AGENTS.md](AGENTS.md) for repository rules,
 Denful module requirements, and verification workflow.
 
-> This repository is currently a docs-first scaffold. The next step is
-> initializing the flake from Den's `nvf-standalone` pattern (`flake-parts`,
-> `flake-file`, `import-tree`, `nvf`) and stubbing exports below so `zen` and
-> every spoke repo can wire them in immediately.
+> This repository is currently a docs-first scaffold. Initialize this flake on
+> `main` **first** from Den's `nvf-standalone` pattern (`flake-parts`,
+> `flake-file`, `import-tree`, `nvf`) and stub the exports below so `zen` and
+> every spoke repo can resolve `inputs.dev` (`devShells.<system>.nix`) cleanly.
 
 ## Exports
 

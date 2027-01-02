@@ -76,7 +76,9 @@ Check live docs via `.mcp.json` or upstream before guessing `nvf` or Den APIs:
     equivalent of `programs.neovim.extraPackages`).
   - Never use Mason or imperative downloads; never assume LSPs or formatters
     exist globally on host `PATH`.
-  - For Nix, use `vim.languages.nix.lsp.servers = [ "nixd" ]` and
+  - For Nix, enable global `nvf` toggles (`vim.lsp.enable = true`,
+    `vim.languages.enableFormat = true`, `vim.languages.enableTreesitter = true`)
+    alongside `vim.languages.nix.lsp.servers = [ "nixd" ]` and
     `vim.languages.nix.format.type = [ "nixfmt" ]`.
   - Prefer native `nvf` options (`vim.*`) over raw Lua blobs or manual plugin
     wiring.
@@ -92,10 +94,20 @@ Check live docs via `.mcp.json` or upstream before guessing `nvf` or Den APIs:
     class via `den.lib.aspects.resolve` into `nvf.lib.neovimConfiguration` so
     `packages.<system>.default`, `devShells.<system>.nix`,
     `homeModules.default`, `nixosModules.default`, and `denful.dev.nvim` share
-    one single Neovim definition.
+    one single Neovim definition. Note that upstream `nvf-standalone` still
+    uses deprecated `den.lib.parametric.fixedTo` and omits class descriptions —
+    omit `fixedTo` and always declare `den.classes.{nvf,vim}.description`.
+  - Keep internal composite Neovim aspects under `den.aspects.*` (not
+    exported) so `flake.denful.dev` exposes only `nvim` and `schema.conf`.
   - `homeModules.default` and `nixosModules.default` are the **single source of
     truth** exposing `dev.nvim.enable` and `dev.nvim.package` (never delegate
-    to Home Manager's or NixOS's `programs.neovim`).
+    to Home Manager's or NixOS's `programs.neovim`). Declare
+    `options.flake.homeModules = lib.mkOption { type = lib.types.lazyAttrsOf lib.types.deferredModule; default = { }; };`
+    in `modules/defaults.nix` (`flake-parts` does not declare
+    `flake.homeModules`) and give `homeModules.default` / `nixosModules.default`
+    explicit `key` strings (e.g. `key = "dev.nix#homeModules.default"`) so
+    imports via both `homeManager` and `provides.to-users.homeManager`
+    deduplicate cleanly.
   - Register custom classes (`nvf`, `vim`) with explicit `description` strings
     (required by Den's `classSchemaType`).
   - Thin `denful.dev.nvim` wraps `homeModules.default` and sets
@@ -131,8 +143,12 @@ Check live docs via `.mcp.json` or upstream before guessing `nvf` or Den APIs:
   - Never write defensive `lib.optional` existence-check shims for sibling
     exports; rely on `{ }` stubs and real contracts.
 - **Standard `nixpkgs` URL & declarative `flake.nix`**: Set
-  `flake-file.inputs.nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";`.
-  Edit `flake-file.inputs` and run `nix run .#write-flake`; never hand-edit
+  `flake-file.inputs.nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";`
+  and use `github:denful/flake-file` (not the legacy `github:vic/flake-file`
+  redirect). Bootstrap a fresh repo once with
+  `nix flake init -t github:denful/flake-file#dendritic` (or a minimal
+  bootstrap `flake.nix` refreshed with `nix run .#write-flake`); thereafter
+  edit `flake-file.inputs` and run `nix run .#write-flake` — never hand-edit
   `flake.nix`. Leave `flake-file.formatter` at its built-in default
   (`pkgs: pkgs.nixfmt`).
 
